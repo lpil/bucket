@@ -38,7 +38,7 @@ pub fn build(builder: RequestBuilder, creds: Credentials) -> Request(BitArray) {
     |> xmb.render_fragment
     |> string_tree.to_string
     |> bit_array.from_string
-  internal.request(creds, http.Put, "/" <> builder.name, [], [], body)
+  internal.request(creds, http.Put, internal.Bucket(builder.name), [], [], body)
 }
 
 pub fn response(response: Response(BitArray)) -> Result(Nil, BucketError) {

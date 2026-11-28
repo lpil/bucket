@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added support for virtual-hosted-style S3 addressing.
+
 ## v1.5.0 - 2026-07-06
 
 - `list_objects` now requests the `ListObjectsV2` API, fixing pagination for

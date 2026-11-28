@@ -65,7 +65,7 @@ pub fn build(builder: RequestBuilder, creds: Credentials) -> Request(BitArray) {
   internal.request(
     creds,
     http.Post,
-    "/" <> builder.bucket <> "/" <> builder.key,
+    internal.Object(builder.bucket, builder.key),
     [#("uploadId", option.Some(builder.upload_id))],
     [],
     body,

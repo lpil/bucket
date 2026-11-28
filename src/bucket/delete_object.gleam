@@ -19,7 +19,7 @@ pub fn build(builder: RequestBuilder, creds: Credentials) -> Request(BitArray) {
   internal.request(
     creds,
     http.Delete,
-    "/" <> builder.bucket <> "/" <> builder.key,
+    internal.Object(builder.bucket, builder.key),
     query,
     headers,
     <<>>,

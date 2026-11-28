@@ -20,6 +20,7 @@ pub const creds = bucket.Credentials(
   access_key_id: "minioadmin",
   secret_access_key: "miniopass",
   session_token: option.None,
+  addressing_style: bucket.PathStyle,
 )
 
 pub const bad_creds = bucket.Credentials(
@@ -30,6 +31,7 @@ pub const bad_creds = bucket.Credentials(
   access_key_id: "unknown",
   secret_access_key: "nope",
   session_token: option.None,
+  addressing_style: bucket.PathStyle,
 )
 
 pub fn create_bucket(name: String) -> Nil {
