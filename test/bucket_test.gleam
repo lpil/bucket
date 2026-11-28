@@ -1,5 +1,7 @@
 import bucket.{ErrorObject, S3Error}
+import bucket/complete_multipart_upload
 import bucket/create_bucket
+import bucket/create_multipart_upload
 import bucket/delete_bucket
 import bucket/delete_object
 import bucket/delete_objects
@@ -9,6 +11,7 @@ import bucket/head_object
 import bucket/list_buckets.{ListAllMyBucketsResult}
 import bucket/list_objects
 import bucket/put_object
+import bucket/upload_part
 import gleam/httpc
 import gleam/list
 import gleam/option
@@ -373,4 +376,137 @@ pub fn delete_object_not_found_test() {
     |> delete_object.build(helpers.creds)
     |> httpc.send_bits
   let assert Ok(Nil) = delete_object.response(res)
+}
+
+pub fn virtual_hosted_style_list_buckets_test() {
+  let creds =
+    bucket.credentials("t3.storage.dev", "access", "secret")
+    |> bucket.with_addressing_style(bucket.VirtualHostedStyle)
+
+  let req = list_buckets.request() |> list_buckets.build(creds)
+  assert req.host == "t3.storage.dev"
+  assert req.path == ""
+  assert list.key_find(req.headers, "host") == Ok("t3.storage.dev")
+}
+
+pub fn virtual_hosted_style_bucket_operations_test() {
+  let creds =
+    bucket.credentials("t3.storage.dev", "access", "secret")
+    |> bucket.with_addressing_style(bucket.VirtualHostedStyle)
+
+  let req =
+    create_bucket.request(name: "my-bucket") |> create_bucket.build(creds)
+  assert req.host == "my-bucket.t3.storage.dev"
+  assert req.path == "/"
+  assert list.key_find(req.headers, "host") == Ok("my-bucket.t3.storage.dev")
+
+  let req =
+    delete_bucket.request(name: "my-bucket") |> delete_bucket.build(creds)
+  assert req.host == "my-bucket.t3.storage.dev"
+  assert req.path == "/"
+  assert list.key_find(req.headers, "host") == Ok("my-bucket.t3.storage.dev")
+
+  let req = head_bucket.request(name: "my-bucket") |> head_bucket.build(creds)
+  assert req.host == "my-bucket.t3.storage.dev"
+  assert req.path == "/"
+  assert list.key_find(req.headers, "host") == Ok("my-bucket.t3.storage.dev")
+
+  let req = list_objects.request("my-bucket") |> list_objects.build(creds)
+  assert req.host == "my-bucket.t3.storage.dev"
+  assert req.path == "/"
+  assert list.key_find(req.headers, "host") == Ok("my-bucket.t3.storage.dev")
+
+  let req =
+    delete_objects.request("my-bucket", [
+      delete_objects.ObjectIdentifier(key: "a", version_id: option.None),
+    ])
+    |> delete_objects.build(creds)
+  assert req.host == "my-bucket.t3.storage.dev"
+  assert req.path == "/"
+  assert list.key_find(req.headers, "host") == Ok("my-bucket.t3.storage.dev")
+}
+
+pub fn virtual_hosted_style_object_operations_test() {
+  let creds =
+    bucket.credentials("t3.storage.dev", "access", "secret")
+    |> bucket.with_addressing_style(bucket.VirtualHostedStyle)
+  let key = "dir/sub/file.txt"
+
+  let req =
+    get_object.request(bucket: "my-bucket", key:) |> get_object.build(creds)
+  assert req.host == "my-bucket.t3.storage.dev"
+  assert req.path == "/dir/sub/file.txt"
+  assert list.key_find(req.headers, "host") == Ok("my-bucket.t3.storage.dev")
+
+  let req =
+    put_object.request(bucket: "my-bucket", key:, body: <<"hi":utf8>>)
+    |> put_object.build(creds)
+  assert req.host == "my-bucket.t3.storage.dev"
+  assert req.path == "/dir/sub/file.txt"
+  assert list.key_find(req.headers, "host") == Ok("my-bucket.t3.storage.dev")
+
+  let req =
+    head_object.request(bucket: "my-bucket", key:) |> head_object.build(creds)
+  assert req.host == "my-bucket.t3.storage.dev"
+  assert req.path == "/dir/sub/file.txt"
+  assert list.key_find(req.headers, "host") == Ok("my-bucket.t3.storage.dev")
+
+  let req =
+    delete_object.request(bucket: "my-bucket", key:)
+    |> delete_object.build(creds)
+  assert req.host == "my-bucket.t3.storage.dev"
+  assert req.path == "/dir/sub/file.txt"
+  assert list.key_find(req.headers, "host") == Ok("my-bucket.t3.storage.dev")
+
+  let req =
+    create_multipart_upload.request(bucket: "my-bucket", key:)
+    |> create_multipart_upload.build(creds)
+  assert req.host == "my-bucket.t3.storage.dev"
+  assert req.path == "/dir/sub/file.txt"
+  assert list.key_find(req.headers, "host") == Ok("my-bucket.t3.storage.dev")
+
+  let req =
+    upload_part.request(
+      bucket: "my-bucket",
+      key:,
+      upload_id: "upload-1",
+      part_number: 1,
+      body: <<"part":utf8>>,
+    )
+    |> upload_part.build(creds)
+  assert req.host == "my-bucket.t3.storage.dev"
+  assert req.path == "/dir/sub/file.txt"
+  assert list.key_find(req.headers, "host") == Ok("my-bucket.t3.storage.dev")
+
+  let req =
+    complete_multipart_upload.request(
+      bucket: "my-bucket",
+      key:,
+      upload_id: "upload-1",
+      parts: [complete_multipart_upload.Part(part_number: 1, etag: "abc")],
+    )
+    |> complete_multipart_upload.build(creds)
+  assert req.host == "my-bucket.t3.storage.dev"
+  assert req.path == "/dir/sub/file.txt"
+  assert list.key_find(req.headers, "host") == Ok("my-bucket.t3.storage.dev")
+}
+
+pub fn virtual_hosted_style_unsafe_bucket_falls_back_to_path_style_test() {
+  let creds =
+    bucket.credentials("t3.storage.dev", "access", "secret")
+    |> bucket.with_addressing_style(bucket.VirtualHostedStyle)
+
+  let req =
+    get_object.request(bucket: "evil.example/", key: "k")
+    |> get_object.build(creds)
+  assert req.host == "t3.storage.dev"
+  assert req.path == "/evil.example//k"
+
+  let req =
+    head_bucket.request(name: "a@evil.example?") |> head_bucket.build(creds)
+  assert req.host == "t3.storage.dev"
+  assert req.path == "/a@evil.example?"
+
+  let req = head_bucket.request(name: "") |> head_bucket.build(creds)
+  assert req.host == "t3.storage.dev"
 }

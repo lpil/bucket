@@ -19,6 +19,14 @@ pub type ErrorObject {
   )
 }
 
+/// How bucket names are placed in S3 request URLs.
+pub type AddressingStyle {
+  /// Path-style addressing (`https://<host>/<bucket>/<key>`).
+  PathStyle
+  /// Virtual-hosted-style addressing (`https://<bucket>.<host>/<key>`).
+  VirtualHostedStyle
+}
+
 /// The creds used to connect to an S3 API.
 pub type Credentials {
   Credentials(
@@ -29,6 +37,7 @@ pub type Credentials {
     access_key_id: String,
     secret_access_key: String,
     session_token: Option(String),
+    addressing_style: AddressingStyle,
   )
 }
 
@@ -45,6 +54,7 @@ pub fn credentials(
     port: option.None,
     scheme: http.Https,
     session_token: option.None,
+    addressing_style: PathStyle,
   )
 }
 
@@ -70,6 +80,14 @@ pub fn with_session_token(
   session_token: option.Option(String),
 ) -> Credentials {
   Credentials(..creds, session_token: session_token)
+}
+
+/// Set the S3 addressing style for the credentials. Defaults to `PathStyle`.
+pub fn with_addressing_style(
+  creds: Credentials,
+  addressing_style: AddressingStyle,
+) -> Credentials {
+  Credentials(..creds, addressing_style:)
 }
 
 pub type Bucket {

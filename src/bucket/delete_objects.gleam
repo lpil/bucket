@@ -63,7 +63,7 @@ pub fn build(builder: RequestBuilder, creds: Credentials) -> Request(BitArray) {
   internal.request(
     creds,
     http.Post,
-    "/" <> builder.bucket,
+    internal.Bucket(builder.bucket),
     query,
     headers,
     body,

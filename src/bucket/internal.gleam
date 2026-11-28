@@ -20,14 +20,46 @@ pub fn error_xml_format(signal: xmlm.Signal) -> Result(a, BucketError) {
   Error(UnexpectedXmlFormatError(xmlm.signal_to_string(signal)))
 }
 
+pub type Target {
+  Service
+  Bucket(name: String)
+  Object(bucket: String, key: String)
+}
+
 pub fn request(
   creds creds: Credentials,
   method method: http.Method,
-  path path: String,
+  target target: Target,
   query query: List(#(String, Option(String))),
   headers headers: List(#(String, String)),
   body body: BitArray,
 ) -> Request(BitArray) {
+  // Bucket names that can't safely be a host label fall back to path style.
+  let addressing_style = case target, creds.addressing_style {
+    Bucket(name), bucket.VirtualHostedStyle
+    | Object(name, _), bucket.VirtualHostedStyle
+    -> {
+      case is_host_safe(name) {
+        True -> bucket.VirtualHostedStyle
+        False -> bucket.PathStyle
+      }
+    }
+    _, addressing_style -> addressing_style
+  }
+
+  let #(host, path) = case target, addressing_style {
+    Service, _ -> #(creds.host, "")
+    Bucket(name), bucket.PathStyle -> #(creds.host, "/" <> name)
+    Bucket(name), bucket.VirtualHostedStyle -> #(name <> "." <> creds.host, "/")
+    Object(bucket, key), bucket.PathStyle -> #(
+      creds.host,
+      "/" <> bucket <> "/" <> key,
+    )
+    Object(bucket, key), bucket.VirtualHostedStyle -> #(
+      bucket <> "." <> creds.host,
+      "/" <> key,
+    )
+  }
   let query =
     query
     |> list.filter_map(fn(pair) {
@@ -42,16 +74,7 @@ pub fn request(
     _ -> option.Some(query)
   }
   let request =
-    Request(
-      method,
-      headers,
-      body,
-      creds.scheme,
-      creds.host,
-      creds.port,
-      path,
-      query,
-    )
+    Request(method, headers, body, creds.scheme, host, creds.port, path, query)
   aws4_request.signer(
     creds.access_key_id,
     creds.secret_access_key,
@@ -60,6 +83,23 @@ pub fn request(
   )
   |> with_session_token(creds)
   |> aws4_request.sign_bits(request)
+}
+
+fn is_host_safe(name: String) -> Bool {
+  name != "" && host_safe_bytes(<<name:utf8>>)
+}
+
+fn host_safe_bytes(bytes: BitArray) -> Bool {
+  case bytes {
+    <<>> -> True
+    // a..z
+    <<c, rest:bytes>> if c >= 0x61 && c <= 0x7A -> host_safe_bytes(rest)
+    // 0..9
+    <<c, rest:bytes>> if c >= 0x30 && c <= 0x39 -> host_safe_bytes(rest)
+    // - or .
+    <<0x2D, rest:bytes>> | <<0x2E, rest:bytes>> -> host_safe_bytes(rest)
+    _ -> False
+  }
 }
 
 pub fn error_object() -> ElementParser(ErrorObject, ErrorObject) {

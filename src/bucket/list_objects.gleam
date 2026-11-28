@@ -55,7 +55,14 @@ pub fn build(builder: RequestBuilder, creds: Credentials) -> Request(BitArray) {
     #("max-keys", builder.max_keys |> option.map(int.to_string)),
     #("prefix", builder.prefix),
   ]
-  internal.request(creds, http.Get, "/" <> builder.bucket, query, [], <<>>)
+  internal.request(
+    creds,
+    http.Get,
+    internal.Bucket(builder.bucket),
+    query,
+    [],
+    <<>>,
+  )
 }
 
 pub fn response(
