@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v2.0.0 - 2026-11-29
 
 - Added support for virtual-hosted-style S3 addressing.
 
